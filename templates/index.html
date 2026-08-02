@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agenda Local</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #0f172a, #2563eb);
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 900px;
+      margin: 40px auto;
+      background: rgba(255,255,255,0.12);
+      padding: 24px;
+      border-radius: 16px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    h1, h2 { margin-top: 0; }
+    form { margin-bottom: 20px; }
+    input, button {
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      margin: 6px 0;
+    }
+    input[type="text"], input[type="date"] {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    button {
+      cursor: pointer;
+      background: #38bdf8;
+      color: white;
+      font-weight: bold;
+    }
+    .card {
+      background: white;
+      color: #0f172a;
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .done { text-decoration: line-through; color: #64748b; }
+    .step { margin: 6px 0; }
+    .small { font-size: 0.9rem; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Agenda Interativa</h1>
+    <p>Organize seus afazeres com passos e acompanhe o progresso.</p>
+    <p><strong>Hoje:</strong> {{ today }}</p>
+
+    <h2>Novo afazer</h2>
+    <form method="post">
+      <input type="text" name="title" placeholder="Nome do afazer" required>
+      <input type="text" name="description" placeholder="Descrição">
+      <input type="date" name="due_date">
+      <select name="priority">
+        <option value="medium" selected>Prioridade: Média</option>
+        <option value="high">Alta</option>
+        <option value="low">Baixa</option>
+      </select>
+      <button type="submit">Adicionar afazer</button>
+    </form>
+
+    <h2>Afazeres pendentes</h2>
+    <div style="margin-bottom:10px;">
+      <strong>Ordenar:</strong>
+      <a href="?sort=">Padrão</a> •
+      <a href="?sort=due">Por prazo</a> •
+      <a href="?sort=priority">Por prioridade</a>
+    </div>
+    {% for task in pending %}
+      <div class="card">
+        <form method="post" action="/task/{{ task.id }}/toggle" style="display:inline;">
+          <button type="submit">Concluir</button>
+        </form>
+        <form method="post" action="/task/{{ task.id }}/delete" style="display:inline;margin-left:6px;">
+          <button type="submit">Remover</button>
+        </form>
+        <strong>{{ task.title }}</strong>
+        <div class="small">Prioridade: {{ task.priority or 'média' }}</div>
+        <div class="small">{{ task.description or 'Sem descrição' }}</div>
+        <div class="small">Prazo: {{ task.due_date or 'Sem prazo' }}</div>
+
+        <details style="margin-top:10px;">
+          <summary style="cursor:pointer;">Editar / Adicionar passo</summary>
+
+          <form method="post" action="/task/{{ task.id }}/edit" style="margin-top:8px;">
+            <input type="text" name="edit_title" value="{{ task.title }}" placeholder="Nome do afazer" required>
+            <input type="text" name="edit_description" value="{{ task.description }}" placeholder="Descrição">
+            <input type="date" name="edit_due_date" value="{{ task.due_date }}">
+            <select name="edit_priority">
+              <option value="high" {% if task.priority=='high' %}selected{% endif %}>Alta</option>
+              <option value="medium" {% if task.priority!='high' and task.priority!='low' %}selected{% endif %}>Média</option>
+              <option value="low" {% if task.priority=='low' %}selected{% endif %}>Baixa</option>
+            </select>
+            <button type="submit">Salvar alterações</button>
+          </form>
+
+          <form method="post" action="/task/{{ task.id }}/step" style="margin-top:10px;">
+          <input type="text" name="step_title" placeholder="Adicionar passo" required>
+          <button type="submit">Adicionar passo</button>
+          </form>
+        </details>
+
+        {% for step in task.steps %}
+          <div class="step">
+            <form method="post" action="/step/{{ task.id }}/{{ step.id }}/toggle" style="display:inline;">
+              <button type="submit">{% if step.done %}Desmarcar{% else %}Marcar{% endif %}</button>
+            </form>
+            <span class="{% if step.done %}done{% endif %}">{{ step.title }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p>Nenhum afazer pendente.</p>
+    {% endfor %}
+
+    <h2>Concluídos</h2>
+    {% for task in completed %}
+      <div class="card">
+        <span class="done"><strong>{{ task.title }}</strong></span>
+      </div>
+    {% else %}
+      <p>Nenhum afazer concluído ainda.</p>
+    {% endfor %}
+
+    <h2>Lembretes e passos concluídos</h2>
+    <div class="card">
+      <h3>Passos concluídos</h3>
+      {% for item in completed_steps %}
+        <div class="step">
+          <strong>{{ item.task_title }}</strong> → {{ item.step_title }}
+          <form method="post" action="/step/{{ item.task_id }}/{{ item.step_id }}/delete" style="display:inline;margin-left:8px;">
+            <button type="submit">Remover lembrete</button>
+          </form>
+        </div>
+      {% else %}
+        <p>Nenhum passo concluído ainda.</p>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h3>Afazeres finalizados</h3>
+      {% for title in completed_tasks %}
+        <div class="step">{{ title }}</div>
+      {% else %}
+        <p>Nenhum afazer finalizado ainda.</p>
+      {% endfor %}
+    </div>
+  </div>
+</body>
+</html>
